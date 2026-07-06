@@ -25,45 +25,34 @@ services:
       - ./backend/.env
     environment:
       # Overrides backend/.env: inside the compose network the DB host is the
-      # "mysql" service name, and CORS must allow the real domain over HTTPS.
+      # "mysql" service name, and CORS must allow the real domain over HTTPS
+      # (this server's existing Apache terminates TLS — see DEPLOY.md).
       DATABASE_URL: mysql+pymysql://scribe:${MYSQL_PASSWORD}@mysql:3306/medical_scribe?charset=utf8mb4
       SCRIBE_CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env.prod}
       ENV: production
       DEBUG: "false"
+    ports:
+      # Loopback-only: reachable from Apache on this same host, not the
+      # internet directly. Pick a port that doesn't collide with anything
+      # else already running here (check with: sudo ss -tlnp).
+      - "127.0.0.1:8091:8000"
     volumes:
       - prescription_storage:/app/storage/prescriptions
     depends_on:
       mysql:
         condition: service_healthy
-    # No published port — nginx (the frontend container) proxies to it.
 
   frontend:
     build:
       context: ./frontend
       target: prod
     restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env.prod}
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - certbot_conf:/etc/letsencrypt
-      - certbot_www:/var/www/certbot
+      # Loopback-only, same reasoning as backend above.
+      - "127.0.0.1:8090:80"
     depends_on:
       - backend
-
-  certbot:
-    image: certbot/certbot
-    restart: unless-stopped
-    volumes:
-      - certbot_conf:/etc/letsencrypt
-      - certbot_www:/var/www/certbot
-    entrypoint: >
-      /bin/sh -c "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot; sleep 12h & wait $${!}; done;"
 
 volumes:
   mysql_data:
   prescription_storage:
-  certbot_conf:
-  certbot_www:
