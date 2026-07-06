@@ -75,7 +75,7 @@ Both should return `200 OK` (or `HTTP/1.1 200` for the second). If not, check
 
 ```bash
 sudo a2enmod proxy proxy_http proxy_wstunnel headers
-sudo cp deploy/apache-vtt.theinfiniti.ai.conf /etc/apache2/sites-available/
+sudo cp deploy/vtt.theinfiniti.ai.conf /etc/apache2/sites-available/
 sudo a2ensite vtt.theinfiniti.ai.conf
 sudo apache2ctl configtest
 sudo systemctl reload apache2
