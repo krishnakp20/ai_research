@@ -1,5 +1,6 @@
 # --- Secrets ---
 .env
+.env.prod
 backend/.env
 frontend/.env
 *.pem
