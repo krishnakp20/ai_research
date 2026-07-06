@@ -102,12 +102,18 @@ async def consultation_audio_stream(websocket: WebSocket, consultation_id: str) 
 
         await deepgram_session.start(on_transcript, on_error)
 
+        chunks_received_from_client = 0
         try:
             while True:
                 audio_chunk = await websocket.receive_bytes()
+                chunks_received_from_client += 1
                 await deepgram_session.send_audio(audio_chunk)
         except WebSocketDisconnect:
-            logger.info("Audio stream closed for consultation %s", consultation_id)
+            logger.info(
+                "Audio stream closed for consultation %s (%d audio chunks received from client)",
+                consultation_id,
+                chunks_received_from_client,
+            )
         finally:
             await deepgram_session.finish()
 

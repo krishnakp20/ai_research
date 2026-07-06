@@ -49,9 +49,16 @@ class DeepgramTranscriptionSession:
             DeepgramClientOptions(options={"keepalive": "true"}),
         )
         self._connection = self._client.listen.asyncwebsocket.v("1")
+        # Visible at INFO level regardless of DEBUG, so production logs still
+        # show whether audio is actually reaching Deepgram and whether it's
+        # sending anything back — without needing the SDK's verbose DEBUG logs.
+        self._chunks_sent = 0
+        self._bytes_sent = 0
+        self._transcript_events_received = 0
 
     async def start(self, on_transcript: OnTranscript, on_error: OnError | None = None) -> None:
         async def _handle_transcript(_client, result: LiveResultResponse, **_kwargs) -> None:
+            self._transcript_events_received += 1
             alternatives = result.channel.alternatives if result.channel else []
             if not alternatives:
                 return
@@ -92,9 +99,22 @@ class DeepgramTranscriptionSession:
         started = await self._connection.start(options)
         if not started:
             raise RuntimeError("Failed to open Deepgram live transcription session")
+        logger.info(
+            "Deepgram session opened (model=%s, language=%s)",
+            self._settings.DEEPGRAM_MODEL,
+            self._settings.DEEPGRAM_LANGUAGE,
+        )
 
     async def send_audio(self, chunk: bytes) -> None:
+        self._chunks_sent += 1
+        self._bytes_sent += len(chunk)
         await self._connection.send(chunk)
 
     async def finish(self) -> None:
+        logger.info(
+            "Deepgram session closing: %d audio chunks sent (%d bytes total), %d transcript events received",
+            self._chunks_sent,
+            self._bytes_sent,
+            self._transcript_events_received,
+        )
         await self._connection.finish()
